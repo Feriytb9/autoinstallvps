@@ -151,11 +151,23 @@ sed -i "s#https://raw.githubusercontent.com/leitbogioro/Tools/master/Linux_reins
 # Ganti semua URL windowsInit.sh (github/gitee/gitlab) -> versi custom kita (zero-touch password)
 sed -i "s#https://raw.githubusercontent.com/leitbogioro/Tools/master/Linux_reinstall/Windows/windowsInit.sh#${WINIT_URL}#g; s#https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Windows/windowsInit.sh#${WINIT_URL}#g; s#https://gitlab.com/leitbogioro/Tools/-/raw/main/Linux_reinstall/Windows/windowsInit.sh#${WINIT_URL}#g" "$TMP_ENGINE"
 
-# Verifikasi patch berhasil
+# Verifikasi patch berhasil (cek DUA file: SetupComplete.bat + windowsInit.sh)
+PATCH_OK=1
 if grep -q "$SETUPBAT_URL" "$TMP_ENGINE"; then
-    echo -e "${green}Password Windows akan diset otomatis ke: $WINPASS${plain}"
+    echo -e "${green}[OK] SetupComplete.bat -> password auto: $WINPASS${plain}"
 else
-    echo -e "${yellow}Peringatan: patch SetupComplete.bat tidak terdeteksi. Password mungkin default (Teddysun.com).${plain}"
+    echo -e "${yellow}[WARN] patch SetupComplete.bat GAGAL. Password mungkin default (Teddysun.com).${plain}"
+    PATCH_OK=0
+fi
+if grep -q "$WINIT_URL" "$TMP_ENGINE"; then
+    echo -e "${green}[OK] windowsInit.sh -> zero-touch login (chntpw + AutoAdminLogon)${plain}"
+else
+    echo -e "${yellow}[WARN] patch windowsInit.sh GAGAL. Login pertama mungkin butuh password default.${plain}"
+    PATCH_OK=0
+fi
+if [ "$PATCH_OK" -eq 0 ]; then
+    echo -e "${yellow}Ada patch yang gagal. URL engine mungkin berubah. Lanjut? (Ctrl+C batal, Enter lanjut)${plain}"
+    read -r _
 fi
 echo ""
 
