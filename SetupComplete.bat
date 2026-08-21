@@ -14,6 +14,22 @@ netsh advfirewall firewall set rule group="remote desktop" new enable=Yes
 netsh advfirewall firewall add rule name="RDP-In-3389" dir=in action=allow protocol=TCP localport=3389
 :: ===== END FERIYTB9 CUSTOM =====
 
+:: ===== FERIYTB9 CUSTOM: auto-install Google Chrome (3 metode fallback) =====
+:: Aktifkan TLS 1.2 untuk PowerShell (wajib buat Server lama / Win versi tua)
+reg add "HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0.30319" /v SchUseStrongCrypto /t REG_DWORD /d 1 /f
+reg add "HKLM\SOFTWARE\WOW6432Node\Microsoft\.NETFramework\v4.0.30319" /v SchUseStrongCrypto /t REG_DWORD /d 1 /f
+set "CHROMEURL=https://dl.google.com/tag/s/dl/chrome/install/googlechromestandaloneenterprise64.msi"
+set "CHROMEMSI=%SystemDrive%\chrome_installer.msi"
+:: Metode 1: PowerShell Invoke-WebRequest (Win10/11/Server modern)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; try { Invoke-WebRequest '%CHROMEURL%' -OutFile '%CHROMEMSI%' -UseBasicParsing } catch { exit 1 }"
+:: Metode 2: bitsadmin (fallback Server lama)
+if not exist "%CHROMEMSI%" bitsadmin /transfer chromedl /priority high "%CHROMEURL%" "%CHROMEMSI%"
+:: Metode 3: certutil (fallback terakhir)
+if not exist "%CHROMEMSI%" certutil -urlcache -split -f "%CHROMEURL%" "%CHROMEMSI%"
+:: Install silent kalau file berhasil didownload
+if exist "%CHROMEMSI%" msiexec /i "%CHROMEMSI%" /qn /norestart
+:: ===== END FERIYTB9 CUSTOM CHROME =====
+
 set setipv4mode=on
 set setipv6mode=on
 
