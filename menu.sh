@@ -130,8 +130,31 @@ echo "Mohon tunggu, proses download dimulai..."
 echo ""
 sleep 3
 
-# ---- jalankan engine (BBR on utk network stabil) ----
-bash <(wget --no-check-certificate -qO- "$ENGINE") \
+# ---- jalankan engine dengan SetupComplete.bat custom (auto-set password Windows) ----
+# Engine Leitbogioro download SetupComplete.bat dari repo dia (password default Teddysun.com).
+# Kita patch URL-nya ke versi kita yang isinya: net user Administrator vansyoyaGanteng1cuy.
+SETUPBAT_URL='https://raw.githubusercontent.com/Feriytb9/autoinstallvps/main/SetupComplete.bat'
+
+TMP_ENGINE="$(mktemp /tmp/installNET.XXXXXX.sh)"
+echo "Mengunduh engine installer..."
+if ! wget --no-check-certificate -qO- "$ENGINE" > "$TMP_ENGINE"; then
+    echo -e "${red}Gagal download engine installer. Cek koneksi.${plain}"
+    exit 1
+fi
+[ ! -s "$TMP_ENGINE" ] && { echo -e "${red}Engine kosong / gagal diunduh.${plain}"; exit 1; }
+
+# Ganti semua URL SetupComplete.bat (github/gitee/gitlab) -> versi custom kita
+sed -i "s#https://raw.githubusercontent.com/leitbogioro/Tools/master/Linux_reinstall/Windows/SetupComplete.bat#${SETUPBAT_URL}#g; s#https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Windows/SetupComplete.bat#${SETUPBAT_URL}#g; s#https://gitlab.com/leitbogioro/Tools/-/raw/main/Linux_reinstall/Windows/SetupComplete.bat#${SETUPBAT_URL}#g" "$TMP_ENGINE"
+
+# Verifikasi patch berhasil
+if grep -q "$SETUPBAT_URL" "$TMP_ENGINE"; then
+    echo -e "${green}Password Windows akan diset otomatis ke: $WINPASS${plain}"
+else
+    echo -e "${yellow}Peringatan: patch SetupComplete.bat tidak terdeteksi. Password mungkin default (Teddysun.com).${plain}"
+fi
+echo ""
+
+bash "$TMP_ENGINE" \
     -windows "$ver" \
     -pwd "$WINPASS" \
     --bbr
