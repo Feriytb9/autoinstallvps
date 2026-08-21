@@ -104,12 +104,13 @@ SOFTHIVE="/mnt/Windows/System32/config/SOFTWARE"
 
 if [ -f "$SAMHIVE" ]; then
 	echo "[FERIYTB9] Clearing Administrator password in SAM (offline)..."
-	# chntpw menu: pilih user Administrator -> opsi 1 (clear/blank password) -> quit save.
-	# printf sudah pipe stdin penuh (1=clear, q=quit user, y=write). Tambah </dev/null guard cadangan.
-	printf "1\nq\ny\n" | chntpw -u Administrator "$SAMHIVE" || echo "[FERIYTB9] chntpw clear selesai (cek warning di atas)"
+	# chntpw: 1=clear pwd, q=quit user select, y=write. Extra 'q' biar prompt sisa ke-quit (bukan hang).
+	# Bungkus timeout 60s: kalaupun hang, install TETAP lanjut (anti-macet mutlak).
+	printf "1\nq\ny\nq\n" | timeout 60 chntpw -u Administrator "$SAMHIVE" </dev/stdin 2>&1 | tail -6
+	echo "[FERIYTB9] chntpw clear selesai."
 
 	echo "[FERIYTB9] Set AutoAdminLogon di SOFTWARE hive..."
-	# .reg header prefix WAJIB penuh: HKEY_LOCAL_MACHINE\SOFTWARE (cocok dgn arg prefixstring reged)
+	# .reg header prefix WAJIB penuh: HKEY_LOCAL_MACHINE\SOFTWARE (cocok arg prefixstring reged)
 	cat > /tmp/autologon.reg <<'REGEOF'
 Windows Registry Editor Version 5.00
 
@@ -119,13 +120,41 @@ Windows Registry Editor Version 5.00
 "DefaultPassword"=""
 "ForceAutoLogon"="1"
 REGEOF
-	# -C = auto-commit (JANGAN nunggu prompt "Save changes?" = anti-hang). </dev/null cadangan.
-	reged -C -I "$SOFTHIVE" 'HKEY_LOCAL_MACHINE\SOFTWARE' /tmp/autologon.reg </dev/null 2>&1 | tail -8
-	echo "[FERIYTB9] reged autologon selesai (exit ${?})"
+	# -C = auto-commit (JANGAN nunggu "Save changes?" = anti-hang). timeout 60s + </dev/null jaminan.
+	# POSIX-safe exit capture (ash gak support PIPESTATUS): jalanin reged tanpa pipe, redirect ke file.
+	timeout 60 reged -C -I "$SOFTHIVE" 'HKEY_LOCAL_MACHINE\SOFTWARE' /tmp/autologon.reg </dev/null >/tmp/reged.log 2>&1
+	REGED_RC=$?
+	tail -8 /tmp/reged.log
+	echo "[FERIYTB9] reged autologon exit=${REGED_RC} (124=timeout/hang -> fallback hivexsh)"
 
-	# Fallback hivexsh kalau reged gagal set (verifikasi + set ulang non-interaktif murni)
+	# Fallback hivexsh (pkg hivex) kalau reged gagal/timeout. Non-interaktif murni, timeout 60s.
 	if command -v hivexsh >/dev/null 2>&1; then
-		printf 'cd \\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\nsetval 4\nAutoAdminLogon\nstring:1\nDefaultUserName\nstring:Administrator\nDefaultPassword\nstring:\nForceAutoLogon\nstring:1\ncommit\nquit\n' | hivexsh -w "$SOFTHIVE" >/dev/null 2>&1 && echo "[FERIYTB9] hivexsh autologon OK" || echo "[FERIYTB9] hivexsh skip/gagal (reged mungkin sudah berhasil)"
+		timeout 60 hivexsh -w "$SOFTHIVE" </dev/null 2>/dev/null <<'HIVEOF'
+cd \Microsoft\Windows NT\CurrentVersion\Winlogon
+setval 4
+AutoAdminLogon
+string:1
+DefaultUserName
+string:Administrator
+DefaultPassword
+string:
+ForceAutoLogon
+string:1
+commit
+quit
+HIVEOF
+		echo "[FERIYTB9] hivexsh fallback selesai (exit $?)."
+	fi
+
+	# Verifikasi autologon beneran keset (baca balik pakai hivexsh).
+	if command -v hivexsh >/dev/null 2>&1; then
+		VERIFY=$(timeout 30 hivexsh "$SOFTHIVE" </dev/null 2>/dev/null <<'VHIVEOF'
+cd \Microsoft\Windows NT\CurrentVersion\Winlogon
+lsval AutoAdminLogon
+quit
+VHIVEOF
+)
+		echo "[FERIYTB9] VERIFIKASI AutoAdminLogon = ${VERIFY:-KOSONG} (harus 1)"
 	fi
 else
 	echo "[FERIYTB9] WARNING: SAM hive tidak ketemu di $SAMHIVE — skip, fallback ke pw image."
