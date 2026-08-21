@@ -134,6 +134,8 @@ sleep 3
 # Engine Leitbogioro download SetupComplete.bat dari repo dia (password default Teddysun.com).
 # Kita patch URL-nya ke versi kita yang isinya: net user Administrator vansyoyaGanteng1cuy.
 SETUPBAT_URL='https://raw.githubusercontent.com/Feriytb9/autoinstallvps/main/SetupComplete.bat'
+# windowsInit.sh custom: chntpw clear SAM + AutoAdminLogon (login pertama zero-touch, no Teddysun.com)
+WINIT_URL='https://raw.githubusercontent.com/Feriytb9/autoinstallvps/main/windowsInit.sh'
 
 TMP_ENGINE="$(mktemp /tmp/installNET.XXXXXX.sh)"
 echo "Mengunduh engine installer..."
@@ -145,6 +147,9 @@ fi
 
 # Ganti semua URL SetupComplete.bat (github/gitee/gitlab) -> versi custom kita
 sed -i "s#https://raw.githubusercontent.com/leitbogioro/Tools/master/Linux_reinstall/Windows/SetupComplete.bat#${SETUPBAT_URL}#g; s#https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Windows/SetupComplete.bat#${SETUPBAT_URL}#g; s#https://gitlab.com/leitbogioro/Tools/-/raw/main/Linux_reinstall/Windows/SetupComplete.bat#${SETUPBAT_URL}#g" "$TMP_ENGINE"
+
+# Ganti semua URL windowsInit.sh (github/gitee/gitlab) -> versi custom kita (zero-touch password)
+sed -i "s#https://raw.githubusercontent.com/leitbogioro/Tools/master/Linux_reinstall/Windows/windowsInit.sh#${WINIT_URL}#g; s#https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Windows/windowsInit.sh#${WINIT_URL}#g; s#https://gitlab.com/leitbogioro/Tools/-/raw/main/Linux_reinstall/Windows/windowsInit.sh#${WINIT_URL}#g" "$TMP_ENGINE"
 
 # Verifikasi patch berhasil
 if grep -q "$SETUPBAT_URL" "$TMP_ENGINE"; then
