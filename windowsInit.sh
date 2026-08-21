@@ -52,7 +52,7 @@ hwclock -s || true
 
 # Install necessary components (+ chntpw untuk edit SAM offline).
 apk update
-apk add fuse gzip hdparm multipath-tools musl ntfs-3g util-linux wget xz chntpw
+apk add fuse gzip hdparm multipath-tools musl ntfs-3g util-linux wget xz chntpw hivex
 
 # Start dd.
 wget --no-check-certificate --report-speed=bits --tries=0 --timeout=10 --wait=5 -O- "$DDURL" | $DEC_CMD | dd of="$IncDisk" status=progress
@@ -104,21 +104,29 @@ SOFTHIVE="/mnt/Windows/System32/config/SOFTWARE"
 
 if [ -f "$SAMHIVE" ]; then
 	echo "[FERIYTB9] Clearing Administrator password in SAM (offline)..."
-	# chntpw menu: pilih user Administrator -> opsi 1 (clear/blank password) -> quit save
+	# chntpw menu: pilih user Administrator -> opsi 1 (clear/blank password) -> quit save.
+	# printf sudah pipe stdin penuh (1=clear, q=quit user, y=write). Tambah </dev/null guard cadangan.
 	printf "1\nq\ny\n" | chntpw -u Administrator "$SAMHIVE" || echo "[FERIYTB9] chntpw clear selesai (cek warning di atas)"
 
 	echo "[FERIYTB9] Set AutoAdminLogon di SOFTWARE hive..."
-	# Pakai reged (registry editor) buat set autologon. Buat file .reg lalu import.
+	# .reg header prefix WAJIB penuh: HKEY_LOCAL_MACHINE\SOFTWARE (cocok dgn arg prefixstring reged)
 	cat > /tmp/autologon.reg <<'REGEOF'
 Windows Registry Editor Version 5.00
 
-[\Microsoft\Windows NT\CurrentVersion\Winlogon]
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon]
 "AutoAdminLogon"="1"
 "DefaultUserName"="Administrator"
 "DefaultPassword"=""
 "ForceAutoLogon"="1"
 REGEOF
-	reged -I "$SOFTHIVE" '\' /tmp/autologon.reg 2>&1 | tail -5 || echo "[FERIYTB9] reged autologon selesai"
+	# -C = auto-commit (JANGAN nunggu prompt "Save changes?" = anti-hang). </dev/null cadangan.
+	reged -C -I "$SOFTHIVE" 'HKEY_LOCAL_MACHINE\SOFTWARE' /tmp/autologon.reg </dev/null 2>&1 | tail -8
+	echo "[FERIYTB9] reged autologon selesai (exit ${?})"
+
+	# Fallback hivexsh kalau reged gagal set (verifikasi + set ulang non-interaktif murni)
+	if command -v hivexsh >/dev/null 2>&1; then
+		printf 'cd \\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\nsetval 4\nAutoAdminLogon\nstring:1\nDefaultUserName\nstring:Administrator\nDefaultPassword\nstring:\nForceAutoLogon\nstring:1\ncommit\nquit\n' | hivexsh -w "$SOFTHIVE" >/dev/null 2>&1 && echo "[FERIYTB9] hivexsh autologon OK" || echo "[FERIYTB9] hivexsh skip/gagal (reged mungkin sudah berhasil)"
+	fi
 else
 	echo "[FERIYTB9] WARNING: SAM hive tidak ketemu di $SAMHIVE — skip, fallback ke pw image."
 fi
