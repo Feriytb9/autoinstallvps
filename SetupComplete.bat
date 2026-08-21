@@ -6,6 +6,10 @@ net user Administrator "vansyoyaGanteng1cuy"
 :: Pastikan akun aktif & password tidak expired
 net user Administrator /active:yes
 wmic useraccount where "name='Administrator'" set PasswordExpires=false
+:: Matikan AutoAdminLogon (dipasang windowsInit.sh utk login pertama zero-touch) biar aman
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v AutoAdminLogon /t REG_SZ /d 0 /f
+reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v DefaultPassword /f
+reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v ForceAutoLogon /f
 :: Enable Remote Desktop
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server" /v fDenyTSConnections /t REG_DWORD /d 0 /f
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" /v UserAuthentication /t REG_DWORD /d 0 /f
