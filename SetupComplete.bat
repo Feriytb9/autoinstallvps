@@ -24,14 +24,23 @@ reg add "HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0.30319" /v SchUseStrongCrypto
 reg add "HKLM\SOFTWARE\WOW6432Node\Microsoft\.NETFramework\v4.0.30319" /v SchUseStrongCrypto /t REG_DWORD /d 1 /f
 set "CHROMEURL=https://dl.google.com/tag/s/dl/chrome/install/googlechromestandaloneenterprise64.msi"
 set "CHROMEMSI=%SystemDrive%\chrome_installer.msi"
+:: Tunggu internet ready (network config engine jalan setelah blok ini; ping loop max ~60s)
+set /a NETTRY=0
+:waitnet
+ping -n 2 8.8.8.8 >nul 2>&1 && goto netok
+set /a NETTRY+=1
+if %NETTRY% GEQ 30 goto netok
+timeout /t 2 /nobreak >nul 2>&1
+goto waitnet
+:netok
 :: Metode 1: PowerShell Invoke-WebRequest (Win10/11/Server modern)
 powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; try { Invoke-WebRequest '%CHROMEURL%' -OutFile '%CHROMEMSI%' -UseBasicParsing } catch { exit 1 }"
 :: Metode 2: bitsadmin (fallback Server lama)
 if not exist "%CHROMEMSI%" bitsadmin /transfer chromedl /priority high "%CHROMEURL%" "%CHROMEMSI%"
 :: Metode 3: certutil (fallback terakhir)
 if not exist "%CHROMEMSI%" certutil -urlcache -split -f "%CHROMEURL%" "%CHROMEMSI%"
-:: Install silent kalau file berhasil didownload
-if exist "%CHROMEMSI%" msiexec /i "%CHROMEMSI%" /qn /norestart
+:: Install silent kalau file berhasil didownload (start /b = background, gak nahan alur network config)
+if exist "%CHROMEMSI%" start /b "" msiexec /i "%CHROMEMSI%" /qn /norestart
 :: ===== END FERIYTB9 CUSTOM CHROME =====
 
 set setipv4mode=on
