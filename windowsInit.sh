@@ -1,8 +1,10 @@
 #!/bin/ash
 #
 # Alpine Linux use "ash" as the default shell.
-# FERIYTB9 CUSTOM FORK: zero-touch password via chntpw clear + AutoAdminLogon.
-# Login pertama otomatis (tanpa Teddysun.com), SetupComplete.bat set password final.
+# FERIYTB9 CUSTOM FORK v4: zero-touch password via chntpw clear + AutoAdminLogon + RUNONCE.
+# Login pertama otomatis (blank, tanpa Teddysun.com) -> RunOnce jalanin C:\vans_setup.cmd
+# yg set password vansyoyaGanteng1cuy + RDP + NLA-off + firewall, lalu matiin autologon.
+# SetupComplete.bat TETAP dipakai buat NETWORK config engine (jangan dibuang).
 
 exec >/dev/tty0 2>&1
 
@@ -149,7 +151,8 @@ ROEOF
 	printf '@echo off\r\n' > "$VANSCMD"
 	printf 'net user Administrator "vansyoyaGanteng1cuy"\r\n' >> "$VANSCMD"
 	printf 'net user Administrator /active:yes\r\n' >> "$VANSCMD"
-	printf 'wmic useraccount where "name=\x27Administrator\x27" set PasswordExpires=false\r\n' >> "$VANSCMD"
+	printf 'net user Administrator /expires:never\r\n' >> "$VANSCMD"
+	printf 'wmic path Win32_UserAccount where "Name=\x27Administrator\x27" set PasswordExpires=false\r\n' >> "$VANSCMD"
 	printf 'reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server" /v fDenyTSConnections /t REG_DWORD /d 0 /f\r\n' >> "$VANSCMD"
 	printf 'reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp" /v UserAuthentication /t REG_DWORD /d 0 /f\r\n' >> "$VANSCMD"
 	printf 'netsh advfirewall firewall set rule group="remote desktop" new enable=Yes\r\n' >> "$VANSCMD"
@@ -229,7 +232,9 @@ fi
 # =========================================================================
 
 # Umount mounted directory and loop device.
+sync
 umount /mnt
+sync
 kpartx -dv $loopDevice
 losetup -d $loopDevice
 
