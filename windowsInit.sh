@@ -128,6 +128,41 @@ REGEOF
 	REGED_RC=$?
 	tail -8 /tmp/reged.log
 
+	# ================= RUNONCE (INTI ZERO-TOUCH v4) =================
+	# Set password + RDP + NLA-off + firewall lewat RunOnce registry.
+	# RunOnce DIJAMIN Windows eksekusi SEKALI pas login pertama (di-trigger AutoAdminLogon blank),
+	# dengan hak admin penuh. Jauh lebih reliable dari SetupComplete.bat (Startup/Scripts) yg
+	# TERBUKTI GAGAL 3x. Ini pengganti utama SetupComplete utk set-password.
+	# Command batch di-taruh sebagai 1 file C:\vans_setup.cmd, RunOnce cuma manggil.
+	# reged nulis string dgn escape \\ dan \" -> hati2 quoting di .reg.
+	cat > /tmp/runonce.reg <<'ROEOF'
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce]
+"VansSetup"="cmd /c C:\\vans_setup.cmd"
+ROEOF
+	timeout 60 reged -C -I "$SOFTHIVE" 'HKEY_LOCAL_MACHINE\SOFTWARE' /tmp/runonce.reg </dev/null >/tmp/runonce_reg.log 2>&1
+	echo "[FERIYTB9] RunOnce VansSetup di-inject (exit $?)"
+
+	# Tulis C:\vans_setup.cmd (CRLF wajib) — inilah yg set semua. Idempotent & aman.
+	VANSCMD="/mnt/vans_setup.cmd"
+	printf '@echo off\r\n' > "$VANSCMD"
+	printf 'net user Administrator "vansyoyaGanteng1cuy"\r\n' >> "$VANSCMD"
+	printf 'net user Administrator /active:yes\r\n' >> "$VANSCMD"
+	printf 'wmic useraccount where "name=\x27Administrator\x27" set PasswordExpires=false\r\n' >> "$VANSCMD"
+	printf 'reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server" /v fDenyTSConnections /t REG_DWORD /d 0 /f\r\n' >> "$VANSCMD"
+	printf 'reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp" /v UserAuthentication /t REG_DWORD /d 0 /f\r\n' >> "$VANSCMD"
+	printf 'netsh advfirewall firewall set rule group="remote desktop" new enable=Yes\r\n' >> "$VANSCMD"
+	printf 'netsh advfirewall firewall add rule name="RDP-In-3389" dir=in action=allow protocol=TCP localport=3389\r\n' >> "$VANSCMD"
+	printf 'sc config TermService start= auto\r\n' >> "$VANSCMD"
+	printf 'net start TermService\r\n' >> "$VANSCMD"
+	printf ':: matikan autologon blank setelah password keset (biar aman)\r\n' >> "$VANSCMD"
+	printf 'reg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" /v AutoAdminLogon /t REG_SZ /d 0 /f\r\n' >> "$VANSCMD"
+	printf 'reg delete "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" /v DefaultPassword /f\r\n' >> "$VANSCMD"
+	printf 'del /f /q C:\\vans_setup.cmd\r\n' >> "$VANSCMD"
+	echo "[FERIYTB9] C:\\vans_setup.cmd ditulis ($(wc -l <"$VANSCMD") baris, CRLF)."
+	# ================= END RUNONCE =================
+
 	# LimitBlankPasswordUse=0 -> SYSTEM hive (Control\Lsa) supaya autologon blank gak diblokir.
 	SYSHIVE="/mnt/Windows/System32/config/SYSTEM"
 	if [ -f "$SYSHIVE" ]; then
@@ -141,14 +176,21 @@ BPWEOF
 		echo "[FERIYTB9] LimitBlankPasswordUse=0 set (exit $?)"
 	fi
 
-	# JALUR RESMI MICROSOFT: copy SetupComplete ke \Windows\Setup\Scripts\SetupComplete.cmd
-	# -> Windows Setup jalanin SYSTEM SEBELUM layar login (gak butuh autologon sama sekali).
-	# Dobel jalur: kalau ini kena, password keset tanpa ngandelin autologon rapuh.
-	if [ -f "$setupCompleteFile" ]; then
-		mkdir -p /mnt/Windows/Setup/Scripts
-		cp "$setupCompleteFile" /mnt/Windows/Setup/Scripts/SetupComplete.cmd
-		echo "[FERIYTB9] SetupComplete.cmd disalin ke \\Windows\\Setup\\Scripts\\ (jalur resmi SYSTEM)."
+
+	# JALUR BACKUP buat vans_setup.cmd (RunOnce = jalur utama).
+	# (a) Startup folder Administrator -> jalan pas login (backup RunOnce, sama2 butuh login).
+	# (b) \Windows\Setup\Scripts\SetupComplete.cmd -> jalur resmi MS (SYSTEM sebelum login).
+	# vans_setup.cmd idempotent + self-delete, aman kalau jalan >1x dari jalur berbeda.
+	if [ -f "/mnt/vans_setup.cmd" ]; then
+		# (a) Startup folder (bikin kalau belum ada)
+		STARTUPDIR="/mnt/Users/Administrator/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"
+		mkdir -p "$STARTUPDIR" 2>/dev/null
+		cp /mnt/vans_setup.cmd "$STARTUPDIR/vans_setup.cmd" 2>/dev/null && echo "[FERIYTB9] vans_setup.cmd -> Startup folder (backup)."
+		# (b) Setup\Scripts jalur resmi SYSTEM
+		mkdir -p /mnt/Windows/Setup/Scripts 2>/dev/null
+		cp /mnt/vans_setup.cmd /mnt/Windows/Setup/Scripts/SetupComplete.cmd 2>/dev/null && echo "[FERIYTB9] vans_setup.cmd -> \\Windows\\Setup\\Scripts\\SetupComplete.cmd (jalur SYSTEM)."
 	fi
+
 
 	echo "[FERIYTB9] reged autologon exit=${REGED_RC} (124=timeout/hang -> fallback hivexsh)"
 
