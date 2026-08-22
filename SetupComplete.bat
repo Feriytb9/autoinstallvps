@@ -86,7 +86,5 @@ netsh interface ipv6 add dnsservers %interfaceIdx% %dns6server2%
 netsh interface set interface %interfaceIdx% disabled
 netsh interface set interface %interfaceIdx% enabled
 del %0
-pause
 :disable
 del %0
-pause
