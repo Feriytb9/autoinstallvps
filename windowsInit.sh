@@ -111,6 +111,8 @@ if [ -f "$SAMHIVE" ]; then
 
 	echo "[FERIYTB9] Set AutoAdminLogon di SOFTWARE hive..."
 	# .reg header prefix WAJIB penuh: HKEY_LOCAL_MACHINE\SOFTWARE (cocok arg prefixstring reged)
+	# + LimitBlankPasswordUse=0 di SYSTEM policy: IZINKAN account password-kosong dipakai autologon
+	#   (default Windows =1 = BLOKIR autologon blank -> stuck di login -> SetupComplete gak jalan)
 	cat > /tmp/autologon.reg <<'REGEOF'
 Windows Registry Editor Version 5.00
 
@@ -125,6 +127,29 @@ REGEOF
 	timeout 60 reged -C -I "$SOFTHIVE" 'HKEY_LOCAL_MACHINE\SOFTWARE' /tmp/autologon.reg </dev/null >/tmp/reged.log 2>&1
 	REGED_RC=$?
 	tail -8 /tmp/reged.log
+
+	# LimitBlankPasswordUse=0 -> SYSTEM hive (Control\Lsa) supaya autologon blank gak diblokir.
+	SYSHIVE="/mnt/Windows/System32/config/SYSTEM"
+	if [ -f "$SYSHIVE" ]; then
+		cat > /tmp/blankpw.reg <<'BPWEOF'
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SYSTEM\ControlSet001\Control\Lsa]
+"LimitBlankPasswordUse"=dword:00000000
+BPWEOF
+		timeout 60 reged -C -I "$SYSHIVE" 'HKEY_LOCAL_MACHINE\SYSTEM' /tmp/blankpw.reg </dev/null >/tmp/blankpw.log 2>&1
+		echo "[FERIYTB9] LimitBlankPasswordUse=0 set (exit $?)"
+	fi
+
+	# JALUR RESMI MICROSOFT: copy SetupComplete ke \Windows\Setup\Scripts\SetupComplete.cmd
+	# -> Windows Setup jalanin SYSTEM SEBELUM layar login (gak butuh autologon sama sekali).
+	# Dobel jalur: kalau ini kena, password keset tanpa ngandelin autologon rapuh.
+	if [ -f "$setupCompleteFile" ]; then
+		mkdir -p /mnt/Windows/Setup/Scripts
+		cp "$setupCompleteFile" /mnt/Windows/Setup/Scripts/SetupComplete.cmd
+		echo "[FERIYTB9] SetupComplete.cmd disalin ke \\Windows\\Setup\\Scripts\\ (jalur resmi SYSTEM)."
+	fi
+
 	echo "[FERIYTB9] reged autologon exit=${REGED_RC} (124=timeout/hang -> fallback hivexsh)"
 
 	# Fallback hivexsh (pkg hivex) kalau reged gagal/timeout. Non-interaktif murni, timeout 60s.
