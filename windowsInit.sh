@@ -77,7 +77,7 @@ setupCompleteFile='/mnt/Users/Administrator/AppData/Roaming/Microsoft/Windows/St
 wget --no-check-certificate -qO "$setupCompleteFile" ''$windowsStaticConfigCmd''
 
 # Write IPv4 static config script to setup step.
-if [[ "$Network4Config" == "isStatic" && -n "$IPv4" && -n "$actualIp4Subnet" && -n "$GATE" ]]; then
+if [ "$Network4Config" = "isStatic" ] && [ -n "$IPv4" ] && [ -n "$actualIp4Subnet" ] && [ -n "$GATE" ]; then
 	sed -ri "s/IPv4/$IPv4/g" "$setupCompleteFile"
 	sed -ri "s/actualIp4Subnet/$actualIp4Subnet/g" "$setupCompleteFile"
 	sed -ri "s/GATE/$GATE/g" "$setupCompleteFile"
@@ -88,7 +88,7 @@ else
 fi
 
 # Write IPv6 static config script to setup step.
-if [[ "$Network6Config" == "isStatic" && -n "$ip6Addr" && -n "$actualIp6Prefix" && -n "$ip6Gate" ]]; then
+if [ "$Network6Config" = "isStatic" ] && [ -n "$ip6Addr" ] && [ -n "$actualIp6Prefix" ] && [ -n "$ip6Gate" ]; then
 	sed -ri "s/ip6Addr/$ip6Addr/g" "$setupCompleteFile"
 	sed -ri "s/actualIp6Prefix/$actualIp6Prefix/g" "$setupCompleteFile"
 	sed -ri "s/ip6Gate/$ip6Gate/g" "$setupCompleteFile"
